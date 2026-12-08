@@ -1,0 +1,17 @@
+[package]
+name = "freehand-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A Rust slice of the Freehand runtime: one bash tool, a streamed reply, thinking and tool calls in the terminal"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+ratatui = "0.29"
+crossterm = "0.28"
+ureq = { version = "2", features = ["json"] }
+unicode-width = "0.2"
+
+[profile.release]
+lto = true

@@ -1,0 +1,24 @@
+: keep-alive
+
+event: message
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"The user wants "},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"reasoning_content":"the directory."},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"reasoning":" alias field"},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"reasoning_details":[{"index":0,"type":"summary","text":"The user wants "}]},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"reasoning_details":[{"index":0,"type":"summary","text":"the directory.","signature":"sig=="}]},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_7","type":"function","function":{"name":"bash","arguments":""}}]},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"command\":"}}]},"finish_reason":null}]}
+
+data: {"id": "c1","object": "chat.completion.chunk","model": "gpt-x","choices": [{"index": 0,"delta": {"tool_calls": [{"index": 0,"function": {"arguments": " \"ls -la\"}"},"extra_content": {"google": {"thought_signature": "sig=="}}}]},"finish_reason": null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"gpt-x","choices":[],"usage":{"prompt_tokens":148,"completion_tokens":63,"prompt_tokens_details":{"cached_tokens":96},"completion_tokens_details":{"reasoning_tokens":24},"cost":0.0042}}
+
+data: [DONE]

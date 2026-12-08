@@ -1,0 +1,10 @@
+event: message
+data: {"id":"c2","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"role":"assistant","content":"The command printed "},"finish_reason":null}]}
+
+data: {"id":"c2","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{"content":"`ls -la`."},"finish_reason":null}]}
+
+data: {"id":"c2","object":"chat.completion.chunk","model":"gpt-x","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"c2","object":"chat.completion.chunk","model":"gpt-x","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":0},"prompt_cache_hit_tokens":8}}
+
+data: [DONE]

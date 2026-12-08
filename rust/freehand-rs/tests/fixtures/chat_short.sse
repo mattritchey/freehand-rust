@@ -1,0 +1,1 @@
+data: {"id":"c4","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"the stream stops here"},"finish_reason":null}]}
