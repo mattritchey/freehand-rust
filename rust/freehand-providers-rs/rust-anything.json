@@ -1,0 +1,277 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/freehand/runtime/providers.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "freehand-providers-rs",
+  "exports": [
+    {
+      "name": "image_mime",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 171,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "claude_name",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1096,
+      "params": [
+        {
+          "name": "model",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "deployment",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1103,
+      "params": [
+        {
+          "name": "model",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "accounts",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "takes_system",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1115,
+      "params": [
+        {
+          "name": "model",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "to_anthropic",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1625,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "to_responses",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1681,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "responses_to_chat",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1722,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "chat_to_responses",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1756,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "convert",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1781,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dst",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "iter_sse",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 74,
+      "reason": "generator: returns a lazy iterator"
+    },
+    {
+      "name": "read_stream",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 97,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "check_json_reply",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 127,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "response_timeout",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 166,
+      "reason": "kept on request"
+    },
+    {
+      "name": "anthropic_client",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1129,
+      "reason": "kept on request"
+    },
+    {
+      "name": "get",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1791,
+      "reason": "kept on request"
+    },
+    {
+      "name": "api_key",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1798,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "StreamFailure",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 53,
+      "reason": "class: inherits from Exception, public attribute `body`, public attribute `code`, public attribute `retry_after`"
+    },
+    {
+      "name": "StreamInterrupted",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 70,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "HTTPStatusError",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 142,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Responses",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 206,
+      "reason": "class: `@staticmethod` method `sendable`, public class attribute `UNSENT_ID`, public class attribute `api_base`, public class attribute `api_key_env`, public class attribute `image_part`, public class attribute `name`"
+    },
+    {
+      "name": "Chat",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 788,
+      "reason": "class: `@staticmethod` method `normalize_images`, `@staticmethod` method `usage`, public class attribute `api_base`, public class attribute `api_key_env`, public class attribute `image_part`, public class attribute `name`"
+    },
+    {
+      "name": "Anthropic",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1153,
+      "reason": "class: `@staticmethod` method `cache_points`, `@staticmethod` method `clean_block`, `@staticmethod` method `joined_results`, `@staticmethod` method `relay`, `@staticmethod` method `sendable`, `@staticmethod` method `valid_image_source`, public class attribute `api_base`, public class attribute `api_key_env`, public class attribute `image_part`, public class attribute `name`"
+    },
+    {
+      "name": "Copilot",
+      "file": "src/freehand/runtime/providers.py",
+      "line": 1529,
+      "reason": "class: inherits from Chat, public attribute `bridge`, public class attribute `api_base`, public class attribute `api_key_env`, public class attribute `name`"
+    }
+  ]
+}

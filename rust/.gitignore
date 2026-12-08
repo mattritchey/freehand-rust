@@ -1,0 +1,4 @@
+# Build output and generated analysis; `cargo` and `rust-anything` recreate all of it.
+target/
+audit.jsonl
+python/freehand_providers_rs/*.so
