@@ -1,7 +1,7 @@
 //! The harness's one tool, `bash`, and how a call runs: a child process with a model-set
 //! timeout, its output returned to the model.
 
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -36,8 +36,15 @@ pub struct CommandResult {
     pub timed_out: bool,
 }
 
-/// Run `command` under `bash -c`, collecting stdout and stderr, killed after `timeout` seconds.
-pub fn run_bash(command: &str, timeout: Duration, cwd: &std::path::Path) -> CommandResult {
+/// Run `command` under `bash -c`, forwarding every line it prints to `on_output` as it arrives,
+/// killed after `timeout` seconds. What comes back is everything that was forwarded plus the
+/// harness's own notes, so the model and the screen see the same text.
+pub fn run_bash(
+    command: &str,
+    timeout: Duration,
+    cwd: &std::path::Path,
+    mut on_output: impl FnMut(&str),
+) -> CommandResult {
     let mut child = match Command::new("bash")
         .arg("-c")
         .arg(command)
@@ -57,26 +64,41 @@ pub fn run_bash(command: &str, timeout: Duration, cwd: &std::path::Path) -> Comm
         }
     };
 
-    // Read both pipes on their own threads so a chatty command cannot deadlock the wait.
-    let mut stdout = child.stdout.take();
-    let mut stderr = child.stderr.take();
-    let out_thread = std::thread::spawn(move || {
+    // Each pipe is drained on its own thread and forwarded line by line: a chatty command
+    // cannot deadlock the wait, and the screen sees output while the command still runs. A line
+    // boundary never splits a UTF-8 sequence, so every forwarded piece decodes on its own.
+    fn pump<R: Read + Send + 'static>(pipe: R, tx: std::sync::mpsc::Sender<String>) {
+        let mut lines = BufReader::new(pipe);
         let mut buf = Vec::new();
-        if let Some(pipe) = stdout.as_mut() {
-            let _ = pipe.read_to_end(&mut buf);
+        loop {
+            buf.clear();
+            match lines.read_until(b'\n', &mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {
+                    let text = String::from_utf8_lossy(&buf).into_owned();
+                    if tx.send(text).is_err() {
+                        break;
+                    }
+                }
+            }
         }
-        buf
-    });
-    let err_thread = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(pipe) = stderr.as_mut() {
-            let _ = pipe.read_to_end(&mut buf);
-        }
-        buf
-    });
+    }
+
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let mut pumps = Vec::new();
+    if let Some(pipe) = child.stdout.take() {
+        let tx = tx.clone();
+        pumps.push(std::thread::spawn(move || pump(pipe, tx)));
+    }
+    if let Some(pipe) = child.stderr.take() {
+        let tx = tx.clone();
+        pumps.push(std::thread::spawn(move || pump(pipe, tx)));
+    }
+    drop(tx); // the drain below ends once both pumps are done
 
     let started = Instant::now();
     let mut timed_out = false;
+    let mut output = String::new();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
@@ -87,28 +109,43 @@ pub fn run_bash(command: &str, timeout: Duration, cwd: &std::path::Path) -> Comm
                     let _ = child.wait();
                     break None;
                 }
-                std::thread::sleep(Duration::from_millis(50));
+                match rx.recv_timeout(Duration::from_millis(30)) {
+                    Ok(text) => {
+                        output.push_str(&text);
+                        on_output(&text);
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    // Both pipes closed while the command still runs: wait without spinning.
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                        std::thread::sleep(Duration::from_millis(30));
+                    }
+                }
             }
             Err(_) => break None,
         }
     };
 
-    let mut output = String::from_utf8_lossy(&out_thread.join().unwrap_or_default()).into_owned();
-    let err_out = String::from_utf8_lossy(&err_thread.join().unwrap_or_default()).into_owned();
-    if !err_out.is_empty() {
-        if !output.is_empty() && !output.ends_with('\n') {
-            output.push('\n');
-        }
-        output.push_str(&err_out);
+    // The pipes reach EOF once the child is gone, so everything still buffered lands here.
+    for text in rx.iter() {
+        output.push_str(&text);
+        on_output(&text);
+    }
+    for reader in pumps {
+        let _ = reader.join();
     }
     if timed_out {
+        // The note lands on its own line, the way the model reads it.
+        let mut note = format!("[harness] killed after {}s", timeout.as_secs());
         if !output.is_empty() && !output.ends_with('\n') {
-            output.push('\n');
+            note.insert(0, '\n');
         }
-        output.push_str(&format!("[harness] killed after {}s", timeout.as_secs()));
+        on_output(&note);
+        output.push_str(&note);
     }
     if output.is_empty() {
-        output.push_str("[harness] no output");
+        let note = "[harness] no output";
+        on_output(note);
+        output.push_str(note);
     }
 
     CommandResult {

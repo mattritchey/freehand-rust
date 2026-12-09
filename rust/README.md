@@ -26,14 +26,14 @@ signatures); `freehand-rs` implements the same logic in Rust and checks it again
 | --- | --- |
 | `src/stream.rs` | SSE framing and the Chat Completions reader: reasoning deltas, tool-call fragments, text deltas, usage, and the same failure modes as the original |
 | `src/agent.rs` | the loop — system prompt, transcript, one streamed reply, the single `bash` tool, its output back into the transcript |
-| `src/tools.rs` | `bash`, with the model-set timeout |
-| `src/app.rs` | the terminal UI: one block per thinking / tool call / answer, redrawn as events arrive |
+| `src/tools.rs` | `bash`, with the model-set timeout, each printed line forwarded while it still runs |
+| `src/app.rs` | the terminal UI: OpenCode-style blocks — `✻` thinking, `⏺ bash <command>` with its output behind `│`, the answer under them — redrawn as events arrive |
 | `src/client.rs` | the OpenAI-compatible HTTP client |
 | `src/mock.rs` | the scripted provider behind `--mock` |
 | `src/transcript.rs` | the ported converters, shared with the crate above |
 
 ```bash
-cargo test                                  # 18 tests: Python parity, the loop, the screen
+cargo test                                  # 25 tests: Python parity, the loop, the screen, the tool
 cargo run -- --mock "show me the thinking"  # no network, no key
 cargo run -- "your prompt"                  # OPENAI_API_KEY (or FREEHAND_API_KEY) and a base URL
 cargo run -- --plain "prompt"               # transcript to stdout instead of a TUI
@@ -41,6 +41,8 @@ cargo run -- --help                         # all flags: --base, --model, --effo
 ```
 
 Keys: type at the `❯` prompt for the next turn, Esc or Ctrl+C quits, arrows and PageUp/PageDown
-scroll the transcript.
+scroll the transcript (the view follows the newest line until you scroll up), and Tab shows a tool
+call's output in full instead of its first lines. The status bar carries a spinner on what the turn
+is doing: `thinking`, `running bash`, `writing`.
 
 [rust-anything]: https://github.com/erkamyaman/rust-anything

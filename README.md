@@ -238,10 +238,13 @@ The code layout and the rules for a change are in [CONTRIBUTING.md](CONTRIBUTING
 - `rust/freehand-rs` — a runtime and a terminal interface on top of it: one `bash` tool, an OpenAI-compatible client,
   and a scripted provider behind `--mock` that needs no network and no key.
 
-The interface keeps the three things the Python one shows, as they happen. **Thinking** opens a block of its own and
-fills in while the model reasons. **Tool calls** are assembled from the fragments the stream sends, with the command
-and then the output underneath. The answer **streams** token by token into its block. Nothing waits for the reply to
-finish, and the next prompt goes in at the `❯` line when the turn ends.
+The interface keeps the three things the Python one shows, as they happen, in the shape OpenCode v2 draws them.
+**Thinking** opens a block of its own — `✻ thought for 2.3s` — and fills in while the model reasons. **Tool calls**
+are assembled from the fragments the stream sends and show as `⏺ bash <command> · running`, then the duration and a
+non-zero exit or a timeout; their output streams line by line under a `│` rule while the command still runs, and
+collapses to its first lines until Tab expands it. The answer **streams** token by token into its block. Nothing
+waits for the reply to finish, the view follows the newest line, the status bar spins on what the turn is doing, and
+the next prompt goes in at the `❯` line when the turn ends.
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"           # cargo, from rustup

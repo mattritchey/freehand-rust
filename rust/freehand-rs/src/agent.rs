@@ -25,6 +25,11 @@ pub enum AgentEvent {
         index: usize,
         arguments: String,
     },
+    /// A line the running tool printed, forwarded while it still runs.
+    ToolOutputDelta {
+        index: usize,
+        text: String,
+    },
     /// The tool ran; `output` is what goes back to the model.
     ToolFinished {
         index: usize,
@@ -133,7 +138,7 @@ impl Agent {
             if calls.is_empty() {
                 return Ok(());
             }
-            for call in calls {
+            for (slot, call) in calls.iter().enumerate() {
                 let id = call
                     .get("id")
                     .and_then(Value::as_str)
@@ -161,9 +166,19 @@ impl Agent {
                     .and_then(Value::as_u64)
                     .unwrap_or(120)
                     .clamp(1, 3600);
-                let result = run_bash(&command, std::time::Duration::from_secs(seconds), &self.cwd);
+                let result = run_bash(
+                    &command,
+                    std::time::Duration::from_secs(seconds),
+                    &self.cwd,
+                    |text| {
+                        emit(AgentEvent::ToolOutputDelta {
+                            index: slot,
+                            text: text.to_string(),
+                        });
+                    },
+                );
                 emit(AgentEvent::ToolFinished {
-                    index: 0,
+                    index: slot,
                     command: command.clone(),
                     output: result.output.clone(),
                     exit: result.exit,

@@ -180,6 +180,8 @@ fn main() {
 fn plain_run(mut agent: agent::Agent, prompt: &str) -> Result<(), String> {
     use agent::AgentEvent;
     let mut thinking = false;
+    // Whether the tool printed while it ran: then the output is already on screen.
+    let mut streamed = false;
     let mut emit = |event: AgentEvent| match event {
         AgentEvent::ThinkingStarted => {
             thinking = true;
@@ -191,6 +193,13 @@ fn plain_run(mut agent: agent::Agent, prompt: &str) -> Result<(), String> {
             print!("\n[tool {id}] {name} ");
         }
         AgentEvent::ToolCallArguments { arguments, .. } => print!("{arguments}"),
+        AgentEvent::ToolOutputDelta { text, .. } => {
+            if !streamed {
+                println!();
+            }
+            streamed = true;
+            print!("{text}");
+        }
         AgentEvent::ToolFinished {
             output,
             exit,
@@ -204,7 +213,12 @@ fn plain_run(mut agent: agent::Agent, prompt: &str) -> Result<(), String> {
                 (Some(code), false) => format!(" [exit {code}]"),
                 (None, false) => String::new(),
             };
-            print!("\n[tool output{note}] {}\n", output.trim_end());
+            if streamed {
+                println!("[tool{note}]");
+                streamed = false;
+            } else {
+                print!("\n[tool output{note}] {}\n", output.trim_end());
+            }
         }
         AgentEvent::TextDelta(piece) => {
             // The answer starts on its own line after a thinking block.
