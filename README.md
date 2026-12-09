@@ -89,6 +89,9 @@ freehand web              # the same sessions in a browser window
 Every command, key, slash command and setting is in [docs/usage.md](docs/usage.md) and
 [docs/config.md](docs/config.md).
 
+A second, Rust implementation of the same session view — thinking, tool calls and the answer, each shown as it
+streams — is in [`rust/`](rust/README.md) and runs from source.
+
 ### Desktop app (beta)
 
 <p align="center">
@@ -227,18 +230,28 @@ The code layout and the rules for a change are in [CONTRIBUTING.md](CONTRIBUTING
 
 ### Rust runtime and TUI
 
-`rust/` holds a Rust port of the runtime code that shapes a transcript, and a terminal UI built on it showing the
-three things the Python interface shows: thinking, tool calls and a streaming answer.
+`rust/` is a Rust view of the same runtime, in two crates:
+
+- `rust/freehand-providers-rs` — the transcript code of `src/freehand/runtime/providers.py` ported with
+  [rust-anything](https://github.com/erkamyaman/rust-anything) and gated against the original: 464 recorded cases, plus
+  fresh and perturbed held-out inputs generated on every run, all of them matched exactly.
+- `rust/freehand-rs` — a runtime and a terminal interface on top of it: one `bash` tool, an OpenAI-compatible client,
+  and a scripted provider behind `--mock` that needs no network and no key.
+
+The interface keeps the three things the Python one shows, as they happen. **Thinking** opens a block of its own and
+fills in while the model reasons. **Tool calls** are assembled from the fragments the stream sends, with the command
+and then the output underneath. The answer **streams** token by token into its block. Nothing waits for the reply to
+finish, and the next prompt goes in at the `❯` line when the turn ends.
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"           # cargo, from rustup
 rust-anything gate rust/freehand-providers-rs  # the port, checked against providers.py
 cargo run --manifest-path rust/freehand-rs/Cargo.toml -- --mock "show me the thinking"
+cargo test --manifest-path rust/freehand-rs/Cargo.toml   # the reader checked against FreeHand's own read_stream
 ```
 
-[`rust/README.md`](rust/README.md) describes both crates: what is ported with
-[rust-anything](https://github.com/erkamyaman/rust-anything), what is re-implemented in Rust, and how the stream
-reader is checked against FreeHand's own `Chat.read_stream`.
+[`rust/README.md`](rust/README.md) has the file-by-file layout, the keys, and how `tests/stream_parity.rs` runs the
+Python original as the oracle.
 
 <!-- agentopt-series:start -->
 ## 🧭 AgentOpt Series
