@@ -225,6 +225,21 @@ uv run pytest -q
 
 The code layout and the rules for a change are in [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
+### Rust runtime and TUI
+
+`rust/` holds a Rust port of the runtime code that shapes a transcript, and a terminal UI built on it showing the
+three things the Python interface shows: thinking, tool calls and a streaming answer.
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"           # cargo, from rustup
+rust-anything gate rust/freehand-providers-rs  # the port, checked against providers.py
+cargo run --manifest-path rust/freehand-rs/Cargo.toml -- --mock "show me the thinking"
+```
+
+[`rust/README.md`](rust/README.md) describes both crates: what is ported with
+[rust-anything](https://github.com/erkamyaman/rust-anything), what is re-implemented in Rust, and how the stream
+reader is checked against FreeHand's own `Chat.read_stream`.
+
 <!-- agentopt-series:start -->
 ## 🧭 AgentOpt Series
 
