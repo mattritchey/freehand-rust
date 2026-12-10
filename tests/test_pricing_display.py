@@ -50,14 +50,16 @@ def summary_events(text):
     yield "response.output_item.done", {"item": {"type": "reasoning"}}
 
 
-@pytest.mark.parametrize("mode, title, body", [("titles", True, False), ("full", True, True), ("off", False, False)])
+@pytest.mark.parametrize("mode, title, body", [("titles", False, True), ("full", True, True), ("off", False, False)])
 def test_reasoning_summaries_by_mode(mode, title, body):
+    """Thinking text streams live, dim, in titles and full modes (its **Title** markup held back and skipped);
+    full adds a past-tense title marker at the end, off shows nothing."""
     buf = io.StringIO()
     r = ui.Renderer(Console(file=buf, force_terminal=False, width=120), thinking=mode)
     for event, data in summary_events("**Exploring project requirements**\n\nI need to check Python 3.9 support."):
         r("stream", {"event": event, "data": data})
         if event.endswith("part.done"):
-            assert buf.getvalue() == "" and r.title == "Exploring project requirements"   # in the activity line
+            assert r.title == "Exploring project requirements"   # in the activity line
     out = buf.getvalue()
     assert ("◇ Explored project requirements" in out) == title
     assert ("I need to check Python 3.9 support." in out) == body
@@ -69,7 +71,8 @@ def test_a_summary_without_a_title_shows_its_first_line():
     r = ui.Renderer(Console(file=buf, force_terminal=False, width=120), thinking="titles")
     for event, data in summary_events("Checking the tests first.\nThen the server."):
         r("stream", {"event": event, "data": data})
-    assert "◇ Checked the tests first." in buf.getvalue() and "Then the server" not in buf.getvalue()
+    out = buf.getvalue()
+    assert out.count("Checking the tests first.") == 1 and out.count("Then the server.") == 1
 
 
 @pytest.mark.parametrize("title, done", [

@@ -1146,12 +1146,24 @@ class Chat:
                     content += delta["content"]
                     agent._on_stream("response.output_text.delta", {"delta": delta["content"]})
                 for tc in delta.get("tool_calls") or []:
-                    slot = calls.setdefault(int(tc.get("index", len(calls))),
+                    index = int(tc.get("index", len(calls)))
+                    new = index not in calls
+                    slot = calls.setdefault(index,
                                             {"id": None, "type": "function", "function": {"name": "", "arguments": ""}})
                     slot["id"] = tc.get("id") or slot["id"]
                     fn = tc.get("function") or {}
                     slot["function"]["name"] += fn.get("name") or ""
                     slot["function"]["arguments"] += fn.get("arguments") or ""
+                    # The display shows a call forming; speak the Responses event names it understands.
+                    if new:
+                        agent._on_stream("response.output_item.added",
+                                         {"output_index": index,
+                                          "item": {"type": "function_call", "name": slot["function"]["name"],
+                                                   "call_id": slot["id"],
+                                                   "arguments": slot["function"]["arguments"]}})
+                    agent._on_stream("response.function_call_arguments.delta",
+                                     {"output_index": index, "name": slot["function"]["name"],
+                                      "call_id": slot["id"], "delta": fn.get("arguments") or ""})
                     # Keep vendor tool-call fields (e.g. Gemini 2.5/3 `extra_content.google.thought_signature`).
                     for k, v in tc.items():
                         if k not in ("index", "id", "type", "function") and v is not None:
@@ -1552,7 +1564,7 @@ class Anthropic:
                     agent._response_started = True
                     agent._resp = stream
                     try:
-                        kinds: dict[int, str] = {}
+                        kinds: dict[int, dict[str, Any]] = {}
                         # The SDK drops ping events and SSE comments, so only reply events reach this loop.
                         with _StallWatch(tracker, stall_timeout(agent)) as watch:
                             for event in stream:
@@ -1604,25 +1616,37 @@ class Anthropic:
                           "output_tokens_details": {"reasoning_tokens": 0}}}
 
     @staticmethod
-    def relay(agent: Any, event: Any, kinds: dict[int, str]) -> None:
+    def relay(agent: Any, event: Any, kinds: dict[int, dict[str, Any]]) -> None:
         """Pass streamed events on in the Responses event names the display understands."""
         t = getattr(event, "type", "")
         if t == "content_block_start":
-            kinds[event.index] = event.content_block.type
-            if event.content_block.type == "thinking":
+            block = event.content_block
+            kinds[event.index] = {"type": block.type, "name": getattr(block, "name", ""),
+                                  "call_id": getattr(block, "id", None)}
+            if block.type == "thinking":
                 agent._on_stream("response.reasoning_summary_part.added", {})
+            elif block.type == "tool_use":
+                agent._on_stream("response.output_item.added",
+                                 {"output_index": event.index,
+                                  "item": {"type": "function_call", "name": kinds[event.index]["name"],
+                                           "call_id": kinds[event.index]["call_id"], "arguments": ""}})
         elif t == "content_block_delta":
             d = event.delta
             if d.type == "text_delta":
                 agent._on_stream("response.output_text.delta", {"delta": d.text})
             elif d.type == "thinking_delta":
                 agent._on_stream("response.reasoning_summary_text.delta", {"delta": d.thinking})
+            elif d.type == "input_json_delta":
+                known = kinds.get(event.index) or {}
+                agent._on_stream("response.function_call_arguments.delta",
+                                 {"output_index": event.index, "name": known.get("name", ""),
+                                  "call_id": known.get("call_id"), "delta": d.partial_json})
             else:
                 agent._check_cancel()
         elif t == "content_block_stop":
-            kind = kinds.get(event.index)
+            kind = (kinds.get(event.index) or {}).get("type")
             agent._on_stream("response.reasoning_summary_part.done" if kind == "thinking"
-                             else "response.output_item.done", {})
+                             else "response.output_item.done", {"output_index": event.index})
         elif t == "message_stop":
             agent._on_stream("response.completed", {})
         else:

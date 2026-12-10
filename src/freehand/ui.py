@@ -56,7 +56,7 @@ COMMAND_GROUPS = [
         "/copy": "copy the model's last reply (/copy 2: the one before it; /copy code: a code block in it)",
         "/fork": "copy this conversation into a new session and go on there (also /branch)",
         "/context": "open the model's editable transcript in $EDITOR",
-        "/thinking": "show the model's reasoning summaries (full) or leave them out",
+        "/thinking": "show the model's thinking live, dim (full adds a title line per step), or leave it out",
         "/export": "save this session as a web page (or Markdown: /export notes.md)",
     }),
     ("Session", {
@@ -615,6 +615,9 @@ class Renderer:
         self.thinking = thinking if thinking in self.THINKING else "titles"
         self.summary = ""                    # the reasoning summary part being streamed
         self.summary_shown = 0               # where the paragraph after its title starts
+        self.thinking_shown = False          # this step's thinking already streamed live (settle must not repeat it)
+        self.thinking_written = 0            # how much of summary has been written live (its title is skipped)
+        self.forming: dict[Any, dict[str, str]] = {}   # tool calls being streamed, by output index
         self.printed = False                 # anything on screen yet (items are separated by a line)
         self.in_turn = False                 # inside a turn: items hang off the thread, gaps are " │"
         self.last_kind: str | None = None
@@ -649,12 +652,29 @@ class Renderer:
         why; a call nothing has come back for yet says it waits for the server (no model thinks without a byte)."""
         if self.tool and self.tool[0] == "bash":
             return "Running"
+        if self.forming:
+            call = next(reversed(self.forming.values()))
+            return f"Calling {call['name'] or 'tool'}({self.forming_preview(call['arguments'])}…"
         if self.retrying:
             left = math.ceil(self.retry_until - time.time())
             return f"Retrying in {left}s · {self.retrying}" if left > 0 else f"Retrying now · {self.retrying}"
         if self.phase == "thinking" and not self.heard and time.time() - self.phase_t0 > WAIT_NOTE_S:
             return f"Waiting for {self.server} to answer"
         return self.title or {"writing": "Writing"}.get(self.phase or "", "Thinking")
+
+    @staticmethod
+    def forming_preview(arguments: str) -> str:
+        """A forming call's arguments so far, safe and short enough for the activity line: a bash command is
+        pulled out of its partial JSON where it can be, and the tail is kept so progress stays visible."""
+        text = clean(arguments)
+        match = re.search(r'"command"\s*:\s*"((?:[^"\\]|\\.)*)', text)
+        if match:
+            try:
+                text = json.loads('"' + match.group(1) + '"')
+            except ValueError:
+                text = match.group(1)
+        text = " ".join(text.split())
+        return text if len(text) <= 90 else "…" + text[-89:]
 
     def live_tail(self, limit: int) -> list[str]:
         """The last lines the running command has written so far (read from its output file, at most every 0.2s)."""
@@ -811,9 +831,10 @@ class Renderer:
         """A model call is tried again. What the failed attempt had already streamed comes off the screen (the
         retry streams the whole reply again); on the full screen the activity line says why, elsewhere a line."""
         self.spinner.stop()
-        streamed = self.partial or self.md or self.open
+        streamed = self.partial or self.md or self.open or self.thinking_shown
         self.partial, self.open, self.md, self.fence = "", None, [], False
         self.summary, self.summary_shown, self.title = "", 0, None
+        self.thinking_shown, self.thinking_written, self.forming = False, 0, {}
         if self.call_state is not None:
             mark, self.printed, self.last_kind, self.in_reply, self.stream_chars = self.call_state
             if self.logc is not None:
@@ -849,6 +870,7 @@ class Renderer:
             self.settle()
             self.in_reply = False
             self.retrying, self.heard = None, False
+            self.forming = {}
             self.phase, self.phase_t0 = "thinking", time.time()
             self.call_state = (self.logc.mark() if self.logc is not None else 0, self.printed, self.last_kind,
                                self.in_reply, self.stream_chars)
@@ -870,8 +892,32 @@ class Renderer:
                 self.stream_chars += len(d.get("delta", ""))
                 self.summary += d.get("delta", "")
                 self.find_title(final=False)
+                self.write_thinking()
             elif event == "response.reasoning_summary_part.done":
                 self.find_title(final=True)
+                self.write_thinking(final=True)
+                if self.open == "reasoning":
+                    self.close_line()
+                    self.spinner.start("thinking")
+            elif event == "response.output_item.added":
+                item = d.get("item") or {}
+                if item.get("type") == "function_call":
+                    self.settle()
+                    self.forming[d.get("output_index", len(self.forming))] = {
+                        "name": str(item.get("name") or ""), "arguments": str(item.get("arguments") or "")}
+                    self.phase = "tool"
+            elif event == "response.function_call_arguments.delta":
+                call = self.forming.setdefault(d.get("output_index", len(self.forming)),
+                                               {"name": "", "arguments": ""})
+                if d.get("name"):
+                    call["name"] = str(d["name"])
+                call["arguments"] += str(d.get("delta") or "")
+                self.stream_chars += len(str(d.get("delta") or ""))
+                self.phase = "tool"
+            elif event == "response.function_call_arguments.done":
+                call = self.forming.get(d.get("output_index"))
+                if call is not None and d.get("arguments") is not None:
+                    call["arguments"] = str(d["arguments"])
             elif event in ("response.output_item.done", "response.completed"):
                 self.settle()
                 if self.open:
@@ -880,6 +926,9 @@ class Renderer:
                         self.spinner.start("thinking")
         elif kind == "tool_start":
             self.settle()
+            # the forming preview hands over to the real tool rendering; never show both
+            for index in [i for i, c in self.forming.items() if c["name"] == data["name"]][:1]:
+                del self.forming[index]
             self.tool_file, self._tail = data.get("output"), (None, [])
             self.tool_start(data["name"], data["args"])
         elif kind == "tool_end":
@@ -894,6 +943,19 @@ class Renderer:
         elif kind == "delivered":
             self.user(str(data.get("text", "")))
 
+    def write_thinking(self, final: bool = False) -> None:
+        """Stream this step's thinking live, dim, a line at a time. A leading **Title** is held back until it
+        resolves and then skipped (it is the activity line, and full mode's marker), so its markup never shows."""
+        if self.thinking == "off":
+            return
+        if self.title is None and not final and self.summary.lstrip().startswith("**"):
+            return                                   # the title has not closed yet; hold the markup back
+        start = max(self.thinking_written, self.summary_shown if self.title is not None else 0)
+        if start < len(self.summary):
+            self.thinking_shown = True
+            self.write(self.summary[start:], "reasoning")
+        self.thinking_written = len(self.summary)
+
     def find_title(self, final: bool) -> None:
         """Reasoning summaries arrive as "**Title**" followed by a paragraph. While the step is under way its title is
         the activity line; a summary without a bold title gets its first line once complete."""
@@ -907,22 +969,21 @@ class Renderer:
             self.title, self.summary_shown = first[:100], self.summary.index(first) + len(first)
 
     def settle(self, finished: bool = True) -> None:
-        """A reasoning step has ended: titles mode leaves one line in the past tense ("◇ Clarified …"), full mode
-        adds the paragraph, off shows nothing. A step cut short keeps its -ing title. The full text stays in the
-        transcript either way."""
+        """A reasoning step has ended. Its text already streamed live, dim, as it arrived (unless thinking is
+        off), so this only flushes the last partial line; full mode adds a past-tense title line ("◇ Clarified
+        …") as a marker. A step cut short keeps its -ing title. The full text stays in the transcript either way."""
         self.find_title(final=True)
-        title, body = self.title, self.summary[self.summary_shown:].strip()
+        self.write_thinking(final=True)
+        title = self.title
         self.title, self.summary, self.summary_shown = None, "", 0
-        # the interactive conversation leaves thinking out unless /thinking full is set
-        if title is None or self.thinking == "off" or (self.live and self.thinking != "full"):
+        self.thinking_shown, self.thinking_written = False, 0
+        if self.open == "reasoning":
+            self.close_line()
+        if title is None or self.thinking == "off" or (self.thinking != "full" and finished):
             return
         self.close_line()
         self.gap("reasoning")
         self.c.print(Text(" ◇ " + clean(past_tense(title) if finished else title)))
-        if self.thinking == "full":
-            for line in body.splitlines():
-                if line.strip():                          # under its title, which starts a cell left of a reply
-                    self.c.print(self.threaded(Text(clean(line), style="dim italic"), Text(PIPE + " ", style="rule")))
         self.spinner.start("thinking")
 
     # ---- people ------------------------------------------------------------------------------------------------- #
@@ -2460,8 +2521,8 @@ class Interactive:
         elif cmd == "/thinking":
             modes = Renderer.THINKING
             if not arg:
-                about = {"titles": "not in the conversation (the default; -p prints one line per step)",
-                         "full": "each step's whole summary in the conversation", "off": "nothing anywhere"}
+                about = {"titles": "live dim thinking text in the conversation (the default)",
+                         "full": "live dim thinking text, plus a title line per step", "off": "nothing anywhere"}
                 pick = self.select("Reasoning summaries", [(m, about[m]) for m in modes],
                                    initial=modes.index(self.renderer.thinking), filterable=False)
                 arg = modes[pick] if pick is not None else self.renderer.thinking
@@ -3268,6 +3329,16 @@ class JsonEvents:
             name = self.STREAM.get(data["event"])
             if name:
                 self.emit({"type": name, "delta": data["data"].get("delta", "")})
+            elif data["event"] == "response.output_item.added":
+                item = data["data"].get("item") or {}
+                if item.get("type") == "function_call":
+                    self.emit({"type": "tool_call_start", "name": item.get("name") or "",
+                               "index": data["data"].get("output_index"), "call_id": item.get("call_id")})
+            elif data["event"] == "response.function_call_arguments.delta":
+                d = data["data"]
+                self.emit({"type": "tool_call_delta", "name": d.get("name") or "",
+                           "index": d.get("output_index"), "call_id": d.get("call_id"),
+                           "delta": d.get("delta", "")})
         elif kind == "model_call":
             self.emit({"type": "model_call", "turn": data.get("turn")})
         elif kind == "tool_start":

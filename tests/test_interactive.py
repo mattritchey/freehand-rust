@@ -238,9 +238,9 @@ def test_renderer_shows_text_commands_output_and_context_edits():
     assert " ◆ The model edited its own context · 40 → 12 items" in out
 
 
-def test_live_commands_fold_into_one_summary_line_and_thinking_stays_out():
+def test_live_commands_fold_into_one_summary_line_and_thinking_shows_live():
     """A run of shell commands folds into "Read 1 file, listed 1 directory, ran 1 shell command" once
-    something else comes; reasoning summaries are not printed (only with /thinking full). A command that failed
+    something else comes; thinking text streams live, dim, once. A command that failed
     stays in sight under the summary, with how it ended and the end of its output."""
     buf = io.StringIO()
     r = ui.Renderer(Console(file=buf, force_terminal=False, width=100, highlight=False), live=True)
@@ -253,7 +253,7 @@ def test_live_commands_fold_into_one_summary_line_and_thinking_stays_out():
     r("stream", {"event": "response.output_text.delta", "data": {"delta": "Done.\n"}})
     r("stream", {"event": "response.completed", "data": {}})
     out = buf.getvalue()
-    assert "Looking" not in out and "cat a.txt" not in out and "ls -la" not in out
+    assert out.count("I will list.") == 1 and "cat a.txt" not in out and "ls -la" not in out
     assert " ├─ Read 1 file, listed 1 directory, ran 1 shell command · 1 failed" in out
     failed = out.split("1 failed\n")[1].splitlines()
     assert failed[0].startswith(" │    $ pytest -q") and failed[0].endswith("exit 1 · 2.0s")
