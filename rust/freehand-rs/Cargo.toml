@@ -12,6 +12,7 @@ ratatui = "0.29"
 crossterm = "0.28"
 ureq = { version = "2", features = ["json"] }
 unicode-width = "0.2"
+libc = "0.2" # process-group signalling in tools.rs; already locked (transitive) at 0.2.191
 
 [profile.release]
 lto = true

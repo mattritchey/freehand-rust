@@ -19,6 +19,7 @@ use ratatui::{Frame, widgets};
 use unicode_width::UnicodeWidthStr;
 
 use crate::agent::{Agent, AgentEvent};
+use crate::tools::OutputCap;
 
 /// What one block of the transcript is.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,8 +44,9 @@ pub enum Block {
         exit: Option<i32>,
         timed_out: bool,
     },
-    /// What the tool printed.
-    ToolOutput { text: String },
+    /// What the tool printed, retained through the same cap as the transcript text so
+    /// a loud command cannot grow the screen without bound while it streams.
+    ToolOutput { cap: OutputCap },
     /// The streamed answer.
     Answer { text: String },
     /// A line the runtime itself printed (an error, a note).
@@ -189,14 +191,14 @@ impl App {
                     None => {
                         let position = self.blocks.len();
                         self.blocks.push(Block::ToolOutput {
-                            text: String::new(),
+                            cap: OutputCap::new(),
                         });
                         self.tool_outputs.insert(index, position);
                         position
                     }
                 };
-                if let Some(Block::ToolOutput { text: slot }) = self.blocks.get_mut(position) {
-                    slot.push_str(&text);
+                if let Some(Block::ToolOutput { cap }) = self.blocks.get_mut(position) {
+                    cap.push(&text);
                 }
             }
             AgentEvent::ToolFinished {
@@ -229,13 +231,13 @@ impl App {
                 // The final output replaces whatever streamed while the tool ran.
                 match self.tool_outputs.get(&index) {
                     Some(&slot) => {
-                        if let Some(Block::ToolOutput { text }) = self.blocks.get_mut(slot) {
-                            *text = output;
+                        if let Some(Block::ToolOutput { cap }) = self.blocks.get_mut(slot) {
+                            *cap = OutputCap::from_capped(output);
                         }
                     }
                     None => {
                         let slot = self.blocks.len();
-                        self.blocks.push(Block::ToolOutput { text: output });
+                        self.blocks.push(Block::ToolOutput { cap: OutputCap::from_capped(output) });
                         self.tool_outputs.insert(index, slot);
                     }
                 }
@@ -398,8 +400,9 @@ impl App {
                         out.extend(output_lines(&detail, self.expand_tools, width));
                     }
                 }
-                Block::ToolOutput { text } => {
-                    out.extend(output_lines(text, self.expand_tools, width));
+                Block::ToolOutput { cap } => {
+                    let rendered = cap.render();
+                    out.extend(output_lines(&rendered, self.expand_tools, width));
                 }
                 Block::Answer { text } => {
                     out.extend(wrap(text, width, Style::default().fg(Color::White)));
